@@ -1,0 +1,26 @@
+
+
+# API keys and secrets
+.env
+.streamlit/secrets.toml
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Private documents and generated data
+documents/
+extracted_images/
+converted_images/
+embeddings.json
+memory.json
+
+# Backup and test files
+main_backup.py
+test_*.py
+
+# Streamlit
+.streamlit/
+
