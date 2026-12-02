@@ -179,9 +179,11 @@ def generate_image_descriptions():
 # 4. GENERATE TEXT EMBEDDINGS
 # ==========================================
 
+
 def generate_embeddings(all_chunks):
 
-    batch_size = 10
+    # Send more chunks in each API request
+    batch_size = 50
 
     for start in range(0, len(all_chunks), batch_size):
 
@@ -194,13 +196,44 @@ def generate_embeddings(all_chunks):
             for chunk in batch
         ]
 
-        result = client.models.embed_content(
-            model="gemini-embedding-001",
-            contents=contents,
-            config=types.EmbedContentConfig(
-                task_type="RETRIEVAL_DOCUMENT"
-            )
-        )
+        # Retry if Gemini rate limit is exceeded
+        for attempt in range(4):
+
+            try:
+                result = client.models.embed_content(
+                    model="gemini-embedding-001",
+                    contents=contents,
+                    config=types.EmbedContentConfig(
+                        task_type="RETRIEVAL_DOCUMENT"
+                    )
+                )
+
+                break
+
+            except Exception as error:
+
+                error_message = str(error)
+
+                if (
+                    "429" in error_message
+                    or "RESOURCE_EXHAUSTED" in error_message
+                ):
+
+                    if attempt < 3:
+                        wait_time = 60 * (attempt + 1)
+
+                        print(
+                            f"Rate limit reached. "
+                            f"Waiting {wait_time} seconds..."
+                        )
+
+                        time.sleep(wait_time)
+
+                    else:
+                        raise
+
+                else:
+                    raise
 
         for chunk, embedding_result in zip(
             batch,
@@ -210,7 +243,8 @@ def generate_embeddings(all_chunks):
             chunk["embedding"] = embedding_result.values
 
         print(
-            f"Processed {min(start + batch_size, len(all_chunks))}"
+            f"Processed "
+            f"{min(start + batch_size, len(all_chunks))}"
             f" / {len(all_chunks)} chunks"
         )
 
